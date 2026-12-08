@@ -1,0 +1,157 @@
+<!DOCTYPE html>
+<html lang="cs">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Los Alamos – minišachy s viditelným myšlením</title>
+<style>
+  :root {
+    --bg: #0d1117; --panel: #161b22; --border: #30363d; --text: #e6edf3; --muted: #8b949e; --accent: #6ee7a8;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; min-height: 100vh; color: var(--text);
+    font-family: system-ui, "Segoe UI", sans-serif;
+    background: radial-gradient(1200px 600px at 15% -10%, #1b2735 0%, var(--bg) 60%) fixed;
+  }
+  header { padding: 20px 24px 0; }
+  header h1 { margin: 0; font-size: 20px; font-weight: 650; letter-spacing: .01em; }
+  header p { margin: 4px 0 0; color: var(--muted); font-size: 13px; }
+  main { display: flex; gap: 26px; padding: 22px 24px 32px; flex-wrap: wrap; align-items: flex-start; justify-content: center; }
+
+  .game { display: flex; flex-direction: column; }
+  .board-wrap {
+    position: relative; width: min(62vh, 520px); aspect-ratio: 1;
+    border-radius: 14px; overflow: hidden;
+    box-shadow: 0 18px 40px rgba(0,0,0,.45), 0 0 0 1px #3d3428;
+  }
+  .board { display: grid; grid-template-columns: repeat(6, 1fr); grid-template-rows: repeat(6, 1fr); width: 100%; height: 100%; }
+  .sq {
+    position: relative; display: flex; align-items: center; justify-content: center;
+    cursor: pointer; user-select: none; -webkit-user-select: none;
+    font-size: clamp(24px, 7vh, 50px); line-height: 1;
+  }
+  .sq.light { background: #e9dcc5; }
+  .sq.dark { background: #a98f68; }
+  .sq.sel { box-shadow: inset 0 0 0 4px #d97706; }
+  .sq.target::after {
+    content: ""; position: absolute; width: 26%; height: 26%; border-radius: 50%;
+    background: rgba(24, 110, 55, .55);
+  }
+  .sq.target:has(.piece)::after {
+    width: 82%; height: 82%; border-radius: 50%; background: transparent;
+    border: 4px solid rgba(180, 30, 30, .65);
+  }
+  .sq[data-file]::before {
+    content: attr(data-file); position: absolute; bottom: 3px; right: 6px;
+    font-size: 10px; color: rgba(0,0,0,.45); font-weight: 600;
+  }
+  .piece.w { color: #fff; text-shadow: 0 1px 3px rgba(0,0,0,.75), 0 0 1px rgba(0,0,0,.9); }
+  .piece.b { color: #17181a; text-shadow: 0 1px 1px rgba(255,255,255,.18); }
+  #arrows { position: absolute; inset: 0; pointer-events: none; }
+
+  .status { margin-top: 12px; font-size: 15px; color: #c9d1d9; min-height: 22px; }
+  .controls { display: flex; gap: 10px; margin-top: 12px; align-items: center; flex-wrap: wrap; }
+  button, select {
+    background: #21262d; color: var(--text); border: 1px solid var(--border);
+    border-radius: 8px; padding: 7px 12px; font-size: 13px; cursor: pointer;
+    font-family: inherit;
+  }
+  button:hover, select:hover { border-color: #4b5563; }
+  button:active { transform: translateY(1px); }
+  label.ctl { font-size: 13px; color: var(--muted); display: flex; gap: 8px; align-items: center; }
+
+  .think {
+    flex: 1; min-width: 320px; max-width: 470px;
+    background: var(--panel); border: 1px solid var(--border); border-radius: 14px;
+    padding: 16px 18px 20px;
+  }
+  .think h2, .think h3 { font-size: 12px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); margin: 0 0 10px; font-weight: 600; }
+  .think h3 { margin: 18px 0 8px; }
+  #think-summary { font-size: 14px; min-height: 20px; line-height: 1.45; }
+  #think-summary b { color: var(--accent); font-weight: 650; }
+  #spark { width: 100%; height: 58px; display: block; margin: 4px 0 10px; }
+  #spark .zero { stroke: #30363d; stroke-dasharray: 3 3; stroke-width: 1; }
+  #spark .line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; stroke-linecap: round; }
+  #spark .dot { fill: var(--accent); }
+
+  table { width: 100%; border-collapse: collapse; font-size: 12px; font-variant-numeric: tabular-nums; }
+  th { text-align: left; color: var(--muted); font-weight: 500; padding: 3px 4px; border-bottom: 1px solid var(--border); }
+  td { padding: 3px 4px; border-bottom: 1px solid #21262d; white-space: nowrap; }
+
+  .bar-row { display: grid; grid-template-columns: 92px 1fr 66px; gap: 8px; align-items: center; font-size: 12px; margin: 4px 0; }
+  .bar-label { font-family: ui-monospace, "Cascadia Mono", monospace; white-space: nowrap; }
+  .bar-track { background: #21262d; height: 12px; border-radius: 6px; overflow: hidden; }
+  .bar-fill { display: block; height: 100%; border-radius: 6px; }
+  .bar-fill.pos { background: #2ea043; }
+  .bar-fill.neg { background: #b62324; }
+  .bar-row.chosen .bar-label { color: var(--accent); font-weight: 700; }
+  .bar-val { text-align: right; font-variant-numeric: tabular-nums; color: #c9d1d9; }
+
+  .promo { position: fixed; inset: 0; background: rgba(0,0,0,.55); display: flex; align-items: center; justify-content: center; z-index: 10; }
+  .promo.hidden { display: none; }
+  .promo-card { background: var(--panel); padding: 20px 22px; border-radius: 14px; border: 1px solid var(--border); display: flex; flex-direction: column; gap: 12px; align-items: center; }
+  .promo-card p { margin: 0; font-size: 14px; color: var(--muted); }
+  #promo-buttons { display: flex; gap: 10px; }
+  #promo-buttons button { font-size: 15px; padding: 8px 14px; }
+
+  footer { text-align: center; color: #58606a; font-size: 12px; padding: 0 24px 24px; }
+  .topbar { display: flex; justify-content: space-between; align-items: baseline; gap: 16px; padding: 12px 22px; border-bottom: 1px solid var(--border); font-size: 13px; color: var(--muted); }
+  .topbar a { color: var(--accent); text-decoration: none; font-weight: 600; }
+  .topbar a:hover { text-decoration: underline; }
+</style>
+</head>
+<body>
+<div class="topbar">
+  <a href="https://aixp.cz">Domů</a>
+  <span>SubQ Savant (subq-savant-latest) · 8. 12. 2026</span>
+</div>
+<header>
+  <h1>Los Alamos</h1>
+  <p>Minišachy 6×6 bez střelců – varianta, kterou v roce 1956 hrál počítač MANIAC I. Hrajete bílými.</p>
+</header>
+<main>
+  <section class="game">
+    <div class="board-wrap">
+      <div id="board" class="board"></div>
+      <svg id="arrows" xmlns="http://www.w3.org/2000/svg"></svg>
+    </div>
+    <div id="status" class="status"></div>
+    <div class="controls">
+      <button id="new-game">Nová hra</button>
+      <button id="undo">Zpět</button>
+      <label class="ctl">Síla
+        <select id="level">
+          <option value="easy">Učeň</option>
+          <option value="medium" selected>Klubový hráč</option>
+          <option value="hard">Mistr</option>
+          <option value="maniac">MANIAC</option>
+        </select>
+      </label>
+    </div>
+  </section>
+
+  <aside class="think">
+    <h2>Myšlení enginu</h2>
+    <div id="think-summary">Zahrajte tah – uvidíte, co engine prohlédl.</div>
+    <svg id="spark" xmlns="http://www.w3.org/2000/svg"></svg>
+    <div id="depth-table"></div>
+    <h3>Kořenové tahy</h3>
+    <div id="root-bars"></div>
+  </aside>
+</main>
+<footer>Los Alamos chess · alfa-beta + quiescence · pravidla ověřena perft testy</footer>
+
+<div id="promo" class="promo hidden">
+  <div class="promo-card">
+    <p>Proměna pěšce – vyberte kámen</p>
+    <div id="promo-buttons"></div>
+  </div>
+</div>
+
+<script src="rules.js"></script>
+<script src="engine.js"></script>
+<script src="ui.js"></script>
+<script data-goatcounter="https://aixp.goatcounter.com/count" async src="//gc.zgo.at/count.js"></script>
+</body>
+</html>

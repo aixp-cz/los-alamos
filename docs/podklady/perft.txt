@@ -1,0 +1,5 @@
+perft 1: 10 (o─Źek├ív├íno 10) OK
+perft 2: 100 (o─Źek├ív├íno 100) OK
+perft 3: 1212 (o─Źek├ív├íno 1212) OK
+perft 4: 14332 (o─Źek├ív├íno 14332) OK
+n├íhodn├ę partie: 200 OK, v├Żsledky: { 'nedostatek materi├ílu': 106, '50 tah┼»': 27, mat: 51, pat: 16 }
